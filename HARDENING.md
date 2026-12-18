@@ -4,122 +4,226 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
 **Harden Agent Version:** `2`
 
-Action **lowlighter--metrics/v3.33** was hardened automatically. 4 finding(s) were identified and resolved across 3 iteration(s).
+Action **lowlighter--metrics/v3.33** was hardened automatically. 2 finding(s) were identified and resolved across 1 iteration(s).
 
 ## Findings Fixed
 
 ### script-injection (severity: high)
 
-Sub-rule (a): GitHub Actions expressions are interpolated directly inside run: shell commands. In ci.yml, `${{ github.token }}` and `${{ github.actor }}` are used directly in a `run: echo ${{ github.token }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin` command (appears twice for master and release builds). Additionally, `${{ github.event.head_commit.message }}` is interpolated directly in docker tag/push run: commands: `docker tag ... ghcr.io/lowlighter/metrics:$(echo '${{ github.event.head_commit.message }}' | grep -Po 'v\d+[.]\d+')`. In test.yml, `${{ github.head_ref || 'master' }}` is interpolated directly in `run: docker build -t lowlighter/metrics:$(echo ${{ github.head_ref || 'master' }} | sed 's/\//-/g') .` and the corresponding docker run command.
+Rule (b) violation in the composite step's run: block in action.yml (starts at line 1483). Several env vars that come from the workflow are expanded without double quotes. INPUTS (${{ toJson(inputs) }}) is used as `for INPUT in $(echo $INPUTS | jq -r ...)` and then `echo $INPUT >> .env`. METRICS_ACTION_PATH (${{ github.action_path }}) is used as `cd $METRICS_ACTION_PATH`. METRICS_ACTION (${{ github.action }}) is used as `METRICS_SOURCE=$(echo $METRICS_ACTION | sed ...)`. METRICS_USE_PREBUILT_IMAGE (${{ inputs.use_prebuilt_image }}) is used as `[[ ! $METRICS_USE_PREBUILT_IMAGE =~ ... ]]`. Derived values are also unquoted: $METRICS_IMAGE, $METRICS_VERSION and $GITHUB_EVENT_PATH in the docker run/build/inspect commands. Every one of these expansions should be double-quoted.
 
 Locations:
 
-- `.github/workflows/ci.yml:57`
-- `.github/workflows/ci.yml:130`
-- `.github/workflows/ci.yml:135`
-- `.github/workflows/ci.yml:136`
-- `.github/workflows/test.yml:36`
-- `.github/workflows/test.yml:37`
+- `action.yml:1483`
+- `action.yml:1508`
+- `action.yml:1492`
 
-### unpinned-uses (severity: high)
+### prior-fix (severity: high)
 
-Multiple workflow files reference actions and reusable workflows using mutable tags or branch names instead of full 40-character SHA digests. Failing references include: branches.yml: `actions/github-script@v6`; ci.yml: `actions/checkout@v3`, `actions/setup-node@v3`, `lowlighter/metrics@master`, `lowlighter/metrics/.github/workflows/test.yml@master`, `lowlighter/metrics/.github/workflows/examples.yml@master`, `lowlighter/metrics/.github/workflows/examples.presets.yml@master`, `lowlighter/metrics@latest`; clean.yml: `actions/checkout@v3`; examples.presets.yml: `actions/checkout@v3`, `actions/setup-node@v3`; examples.yml: `lowlighter/metrics@master` (many times); label.yml: `actions/labeler@v4`; spelling.yml: `check-spelling/check-spelling@v0.0.20` (three times); stale.yml: `actions/stale@v6`, `dessant/lock-threads@v4`, `actions/checkout@v3`; test.presets.yml: `actions/checkout@v3`, `actions/setup-node@v3`; test.yml: `actions/checkout@v3`, `actions/setup-node@v3`, `github/codeql-action/init@v2`, `github/codeql-action/analyze@v2`.
+Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed action.yml without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
+```diff
+diff --git a/action.yml b/action.yml
+index d35035d..6366f84 100644
+--- a/action.yml
++++ b/action.yml
+@@ -2,1469 +2,1089 @@
+ # Inputs and configuration
+ 
+ inputs:
+-
+   # ====================================================================================
+   # 🗃️ Base content
+-
+   base:
+     description: Base content
+     default: <default-value>
+-
+   base_indepth:
+     description: Indepth mode
+     default: <default-value>
+-
+   base_hireable:
+     description: Show `Available for hire!` in header section
+     default: <default-value>
+-
+   base_skip:
+     description: Skip base content
+     default: <default-value>
+-
+   repositories:
+     description: Fetched repositories
+     default: <default-value>
+-
+   repositories_batch:
+     description: Fetched repositories per query
+     default: <default-value>
+-
+   repositories_forks:
+     description: Include forks
+     default: <default-value>
+-
+   repositories_affiliations:
+     description: Repositories affiliations
+     default: <default-value>
+-
+   repositories_skipped:
+     description: Default skipped repositories
+     default: <default-value>
+-
+   users_ignored:
+     description: Default ignored users
+     default: <default-value>
+-
+   commits_authoring:
+     description: Identifiers that has been used for authoring commits
+     default: <default-value>
+-
+   # ====================================================================================
+   # 🧱 Core
+-
+   token:
+     description: GitHub Personal Access Token
+     required: true
+-
+   user:
+     description: GitHub username
+     default: <default-value>
+-
+   repo:
+     description: GitHub repository
+     default: <default-value>
+-
+   committer_token:
+     description: GitHub Token used to commit metrics
+     default: ${{ github.token }}
+-
+   committer_branch:
+     description: Target branch
+     default: <default-value>
+-
+   committer_message:
+     description: Commit message
+     default: <default-value>
+-
+   committer_gist:
+     description: Gist id
+     default: <default-value>
+-
+   filename:
+     description: Output path
+     default: <default-value>
+-
+   markdown:
+     description: Markdown template path
+     default: <default-value>
+-
+   markdown_cache:
+     description: Markdown file cache
+     default: <default-value>
+-
+   output_action:
+     description: Output action
+     default: <default-value>
+-
+   output_condition:
+     description: Output condition
+     default: <default-value>
+-
+   optimize:
+     description: Optimization features
+     default: <default-value>
+-
+   setup_community_templates:
+     description: Community templates to setup
+     default: <default-value>
+-
+   template:
+     description: Template
+     default: <default-value>
+-
+   query:
+     description: Query parameters
+     default: <default-value>
+-
+   extras_css:
+     description: Extra CSS
+     default: <default-value>
+-
+   extras_js:
+     description: Extra JavaScript
+     default: <default-value>
+-
+   github_api_rest:
+     description: GitHub REST API endpoint
+     default: <default-value>
+-
+   github_api_graphql:
+     description: GitHub GraphQL API endpoint
+     default: <default-value>
+-
+   config_timezone:
+     description: Timezone for dates
+     default: ""
+-
+   config_order:
+     description: Plugin order
+     default: <default-value>
+-
+   config_twemoji:
+     description: Use twemojis
+     default: <default-value>
+-
+   config_gemoji:
+     description: Use GitHub custom emojis
+     default: <default-value>
+-
+   config_octicon:
+     description: Use GitHub octicons
+     default: <default-value>
+-
+   config_display:
+     description: Display width (for image output formats)
+     default: <default-value>
+-
+   config_animations:
+     description: Use CSS animations
+     default: <default-value>
+-
+   config_base64:
+     description: Base64-encoded images
+     default: <default-value>
+-
+   config_padding:
+     description: Output padding
+     default: <default-value>
+-
+   config_output:
+     description: Output format
+     default: <default-value>
+-
+   config_presets:
+     description: Configuration presets
+     default: "
+... (truncated)
+```
 
 Locations:
 
-- `.github/workflows/branches.yml:14`
-- `.github/workflows/ci.yml:18`
-- `.github/workflows/ci.yml:100`
-- `.github/workflows/ci.yml:130`
-- `.github/workflows/ci.yml:160`
-- `.github/workflows/clean.yml:10`
-- `.github/workflows/examples.presets.yml:14`
-- `.github/workflows/examples.yml:1`
-- `.github/workflows/label.yml:9`
-- `.github/workflows/spelling.yml:44`
-- `.github/workflows/stale.yml:11`
-- `.github/workflows/test.presets.yml:14`
-- `.github/workflows/test.yml:9`
-
-### missing-permissions (severity: medium)
-
-Most workflow files have no top-level `permissions:` key and no per-job `permissions:` keys, meaning jobs run with the default (potentially broad) token permissions. Affected files: branches.yml, ci.yml, clean.yml, examples.presets.yml, examples.yml, label.yml, stale.yml, test.presets.yml, test.yml. Only spelling.yml has job-level permissions defined on all its jobs.
-
-Locations:
-
-- `.github/workflows/branches.yml:1`
-- `.github/workflows/ci.yml:1`
-- `.github/workflows/clean.yml:1`
-- `.github/workflows/examples.presets.yml:1`
-- `.github/workflows/examples.yml:1`
-- `.github/workflows/label.yml:1`
-- `.github/workflows/stale.yml:1`
-- `.github/workflows/test.presets.yml:1`
-- `.github/workflows/test.yml:1`
-
-### hardcoded-credentials (severity: high)
-
-Literal non-expression values are assigned to fields named `token`. In ci.yml, `token: MOCKED_TOKEN` appears in two job steps (action-master-test and action-latest-test). In examples.yml, `token: NOT_NEEDED` appears in many job steps. While these appear to be placeholder values for dry-run/mocked testing, they are literal alphanumeric strings assigned to token fields matching the hardcoded-credentials pattern.
-
-Locations:
-
-- `.github/workflows/ci.yml:100`
-- `.github/workflows/ci.yml:160`
-- `.github/workflows/examples.yml:1`
+- `action.yml`
 
 ## Iteration Notes
 
 ### Iteration 1
 
-**Fixes applied:** script-injection, unpinned-uses, missing-permissions, hardcoded-credentials
+**Fixes applied:** script-injection, prior-fix
 
 **Notes:**
 
-Fixed all four findings across 9 workflow files:
-
-1. script-injection: Moved github.token, github.actor (ci.yml docker login), github.event.head_commit.message (ci.yml docker tag/push), and github.head_ref (test.yml docker build/run) out of run: shell commands into env: blocks.
-
-2. unpinned-uses: Pinned all action references to full 40-char SHA digests using lookup_action_sha. Covered actions/checkout@v3, actions/setup-node@v3, actions/github-script@v6, actions/labeler@v4, actions/stale@v6, dessant/lock-threads@v4, check-spelling/check-spelling@v0.0.20 (×3), github/codeql-action/init@v2, github/codeql-action/analyze@v2, lowlighter/metrics@master (×100), lowlighter/metrics@latest, and reusable workflow references in ci.yml.
-
-3. missing-permissions: Added top-level `permissions: {}` and minimal job-level permissions to branches.yml, ci.yml, clean.yml, examples.presets.yml, examples.yml, label.yml, stale.yml, test.presets.yml, and test.yml.
-
-4. hardcoded-credentials: Replaced token: MOCKED_TOKEN in ci.yml with secrets expression, replaced all 32 token: NOT_NEEDED in examples.yml with ${{ secrets.METRICS_TOKEN }}, and replaced plugin_wakatime_token/plugin_steam_token MOCKED_TOKEN values with appropriate secrets expressions.
-
-### Iteration 2
-
-**Fixes applied:** script-injection
-
-**Notes:**
-
-Fixed all script injection findings:
-
-1. `.github/workflows/ci.yml` (line 129): Moved `${{ secrets.WEB_DEPLOY_BETA_TOKEN }}` from inline shell interpolation into an `env:` block (`WEB_DEPLOY_BETA_TOKEN: ${{ secrets.WEB_DEPLOY_BETA_TOKEN }}`), then referenced it as `$WEB_DEPLOY_BETA_TOKEN` in the curl command.
-
-2. `.github/workflows/ci.yml` (line 264): Same fix for `${{ secrets.WEB_DEPLOY_TOKEN }}` — moved to `env:` block and referenced as `$WEB_DEPLOY_TOKEN`.
-
-3. `action.yml` (run block ~line 1003): Fixed three unquoted variable expansions that could allow shell metacharacter injection:
-   - `cd $METRICS_ACTION_PATH` → `cd "$METRICS_ACTION_PATH"`
-   - `echo $INPUTS | jq -r ...` → `echo "$INPUTS" | jq -r ...`
-   - `if [[ ! $METRICS_USE_PREBUILT_IMAGE =~ ...` → `if [[ ! "$METRICS_USE_PREBUILT_IMAGE" =~ ...`
-
-### Iteration 3
-
-**Fixes applied:** script-injection
-
-**Notes:**
-
-Fixed all unquoted shell variable expansions in action.yml's run: block:
-1. `echo $INPUT >> .env` → `echo "$INPUT" >> .env` (prevents word-splitting of user-controlled input data)
-2. `echo $METRICS_ACTION | sed ...` → `echo "$METRICS_ACTION" | sed ...` (prevents word-splitting of github.action value)
-3. `if [[ $METRICS_SOURCE == "lowlighter" ]]` → `if [[ "$METRICS_SOURCE" == "lowlighter" ]]` (prevents glob expansion in conditional)
-4. `docker image pull $METRICS_IMAGE` → `docker image pull "$METRICS_IMAGE"` (prevents word-splitting in docker command)
-5. `docker image inspect $METRICS_IMAGE` → `docker image inspect "$METRICS_IMAGE"` (prevents word-splitting in docker command)
-6. `docker build -t $METRICS_IMAGE .` → `docker build -t "$METRICS_IMAGE" .` (prevents word-splitting in docker command)
-7. `docker run ... $METRICS_IMAGE` → `docker run ... "$METRICS_IMAGE"` (prevents word-splitting in docker command, also quoted the --volume arguments)
+I double-quoted every variable expansion the finding named in the composite run step of action.yml. That covers METRICS_ACTION_PATH, METRICS_ACTION, METRICS_USE_PREBUILT_IMAGE, METRICS_SOURCE, METRICS_VERSION (including inside the nested expr), METRICS_RENDERS, METRICS_IMAGE and GITHUB_EVENT_PATH, in the cd, sed, [[ ]], docker pull/inspect/build/run and mkdir commands. This puts back the security changes from the previous harden. The input-to-.env loop used to split an unquoted jq output; it now reads INPUTS through printf '%s' and a `while IFS= read -r` loop, and skips empty lines. jq URI-encodes each value, so no entry contains whitespace or glob characters, and the lines written to .env are the same as before. I didn't run the action after these changes. I made no other behavioural changes.
 
